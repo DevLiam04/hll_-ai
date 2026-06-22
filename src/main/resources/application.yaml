@@ -1,13 +1,46 @@
 spring:
   application:
     name: HLL-ai
+  autoconfigure:
+    exclude:
+      - org.springframework.ai.vectorstore.redis.autoconfigure.RedisVectorStoreAutoConfiguration
   ai:
     ollama:
       base-url: http://localhost:11434
       chat:
         model: deepseek-r1:7b
+    openai:
+      base-url: ${OPENAI_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
+      api-key: ${OPENAI_API_KEY}
+      chat:
+        model: ${OPENAI_CHAT_MODEL:qwen3.7-plus}
+      embedding:
+        options:
+          model: ${OPENAI_EMBEDDING_MODEL:text-embedding-v3}
+          dimensions: ${OPENAI_EMBEDDING_DIMENSIONS:1024}
+    vectorstore:
+      redis:
+        index-name: hll_ai_knowledge_index
+        initialize-schema: true
+        prefix: "hll-ai:knowledge:doc:"
+
+
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      database: ${REDIS_DATABASE:1}
+      client-type: jedis
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: ${MYSQL_URL:jdbc:mysql://127.0.0.1:3306/itheima?useSSL=false&serverTimezone=UTC}
+    username: ${MYSQL_USERNAME:root}
+    password: ${MYSQL_PASSWORD:}
 logging:
   level:
-    org.springframework.ai.chat.client.advisor: debug
+    org.springframework.ai: debug
     com.atguigu.hllai: debug
 
+hll-ai:
+  knowledge:
+    upload-dir: uploads/knowledge
