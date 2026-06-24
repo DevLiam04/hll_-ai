@@ -1,5 +1,7 @@
 package com.atguigu.hllai.controller;
 
+import com.atguigu.hllai.constants.ErrorCode;
+import com.atguigu.hllai.exception.BusinessException;
 import com.atguigu.hllai.entity.Course;
 import com.atguigu.hllai.entity.School;
 import com.atguigu.hllai.entity.query.CourseQuery;
@@ -24,7 +26,6 @@ import java.util.List;
 @RequestMapping("/ai")
 public class ServerController {
     private static final Logger log = LoggerFactory.getLogger(ServerController.class);
-    private static final String SERVICE_ERROR_MESSAGE = "课程数据暂时查询失败，请稍后再试，或留下联系方式后由老师帮你确认。";
 
     private final ChatClient serverClient;
     private final CourseTools courseTools;
@@ -49,9 +50,9 @@ public class ServerController {
                         .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, RedisChatMemoryReposity.scopedConversationId("service", visitorId, chatId)))
                         .stream()
                         .content())
-                .onErrorResume(error -> {
-                    log.warn("Customer service chat failed. visitorId={}, chatId={}", visitorId, chatId, error);
-                    return Flux.just(SERVICE_ERROR_MESSAGE);
+                .onErrorMap(error -> {
+                    log.error("客服 AI 问答失败。visitorId={}, chatId={}", visitorId, chatId, error);
+                    return new BusinessException(ErrorCode.AI_SERVICE_ERROR, error);
                 });
     }
 
