@@ -44,15 +44,14 @@ public class ChatController {
         String conversationId = RedisChatMemoryReposity.scopedConversationId("chat", visitorId, chatId);
         MultipartFile[] mediaFiles = files == null ? new MultipartFile[0] : files;
         if (Arrays.stream(mediaFiles).noneMatch(file -> file != null && !file.isEmpty())) {
-            String content = chatClient.prompt()
+            return chatClient.prompt()
                     .user(prompt)
                     .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversationId))
-                    .call()
+                    .stream()
                     .content();
-            return Flux.just(content);
         }
         String userPrompt = prompt.isBlank() ? DEFAULT_MEDIA_PROMPT : prompt;
-        String content = chatClient.prompt()
+        return chatClient.prompt()
                 .user(user -> {
                     user.text(userPrompt);
                     Arrays.stream(mediaFiles)
@@ -65,9 +64,8 @@ public class ChatController {
                             });
                 })
                 .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversationId))
-                .call()
+                .stream()
                 .content();
-        return Flux.just(content);
     }
     @GetMapping("/history/{type}")
     private List<String> history(@PathVariable String type,

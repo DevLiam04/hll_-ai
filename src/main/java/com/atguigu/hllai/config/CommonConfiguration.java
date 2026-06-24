@@ -23,6 +23,13 @@ import tools.jackson.databind.ObjectMapper;
 
 @Configuration
 public class CommonConfiguration {
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
+
+@Configuration
+public class CommonConfiguration {
+
     static final String AI_CHAT_MODEL = "qwen-vl-plus";
     static final String NORMAL_CHAT_SYSTEM_PROMPT = """
             你是 HLL AI Hub 的智能小助手 hll。
