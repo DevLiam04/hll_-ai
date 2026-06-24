@@ -20,6 +20,7 @@ class KnowledgeServiceWiringTest {
         try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
             context.registerBean(FileRepository.class, () -> mock(FileRepository.class));
             context.registerBean(VectorStore.class, () -> mock(VectorStore.class));
+            context.registerBean(KnowledgeVectorSearchService.class);
             context.registerBean("chatClient", ChatClient.class, () -> normalChatClient);
             context.registerBean("knowledgeChatClient", ChatClient.class, () -> knowledgeChatClient);
             context.registerBean(KnowledgeService.class);

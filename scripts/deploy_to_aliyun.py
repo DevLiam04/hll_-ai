@@ -55,9 +55,9 @@ APP_YAML = textwrap.dedent(
             prefix: "hll-ai:knowledge:doc:"
       data:
         redis:
-          host: 39.104.85.194
-          port: 6379
-          database: 1
+          host: 127.0.0.1
+          port: 6381
+          database: 0
           client-type: jedis
       datasource:
         driver-class-name: com.mysql.cj.jdbc.Driver

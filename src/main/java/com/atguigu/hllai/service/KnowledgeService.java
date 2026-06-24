@@ -29,22 +29,33 @@ import java.util.regex.Pattern;
 public class KnowledgeService {
     private final FileRepository fileRepository;
     private final VectorStore vectorStore;
+    private final KnowledgeVectorSearchService vectorSearchService;
     private final ChatClient chatClient;
     private final Function<Resource, List<Document>> pdfReader;
 
     @Autowired
     public KnowledgeService(FileRepository fileRepository,
                             VectorStore vectorStore,
+                            KnowledgeVectorSearchService vectorSearchService,
                             @Qualifier("knowledgeChatClient") ChatClient chatClient) {
-        this(fileRepository, vectorStore, chatClient, KnowledgeService::readPdf);
+        this(fileRepository, vectorStore, vectorSearchService, chatClient, KnowledgeService::readPdf);
     }
 
     KnowledgeService(FileRepository fileRepository,
                      VectorStore vectorStore,
                      ChatClient chatClient,
                      Function<Resource, List<Document>> pdfReader) {
+        this(fileRepository, vectorStore, new KnowledgeVectorSearchService(vectorStore), chatClient, pdfReader);
+    }
+
+    KnowledgeService(FileRepository fileRepository,
+                     VectorStore vectorStore,
+                     KnowledgeVectorSearchService vectorSearchService,
+                     ChatClient chatClient,
+                     Function<Resource, List<Document>> pdfReader) {
         this.fileRepository = fileRepository;
         this.vectorStore = vectorStore;
+        this.vectorSearchService = vectorSearchService;
         this.chatClient = chatClient;
         this.pdfReader = pdfReader;
     }
@@ -122,7 +133,7 @@ public class KnowledgeService {
 
     private List<Document> searchDocumentsOrFallback(String scopedChatId, SearchRequest request) {
         try {
-            List<Document> documents = vectorStore.similaritySearch(request);
+            List<Document> documents = vectorSearchService.search(scopedChatId, request);
             if (!documents.isEmpty()) {
                 return documents;
             }

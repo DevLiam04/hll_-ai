@@ -16,6 +16,8 @@ uploads/
 deploy-nginx/
 frontend-*.log
 spring-*.log
+redis-stack-tunnel.log
+redis-stack-tunnel.pid
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/

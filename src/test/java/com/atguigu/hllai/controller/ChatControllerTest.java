@@ -13,6 +13,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.util.MimeType;
+import reactor.core.publisher.Flux;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -40,7 +41,7 @@ class ChatControllerTest {
     private final VisitorSessionResolver visitorSessionResolver = mock(VisitorSessionResolver.class);
     private final ChatClient.ChatClientRequestSpec requestSpec = mock(ChatClient.ChatClientRequestSpec.class);
     private final ChatClient.PromptUserSpec promptUserSpec = mock(ChatClient.PromptUserSpec.class);
-    private final ChatClient.CallResponseSpec callResponseSpec = mock(ChatClient.CallResponseSpec.class);
+    private final ChatClient.StreamResponseSpec streamResponseSpec = mock(ChatClient.StreamResponseSpec.class);
 
     private MockMvc mockMvc;
 
@@ -52,13 +53,13 @@ class ChatControllerTest {
     }
 
     @Test
-    void chatReturnsAnswerWithoutStreaming() throws Exception {
+    void chatStreamsTextAnswer() throws Exception {
         when(visitorSessionResolver.resolveVisitorId(any(), any())).thenReturn("visitor-a");
         when(chatClient.prompt()).thenReturn(requestSpec);
         when(requestSpec.user(anyString())).thenReturn(requestSpec);
         when(requestSpec.advisors(anyConsumer())).thenReturn(requestSpec);
-        when(requestSpec.call()).thenReturn(callResponseSpec);
-        when(callResponseSpec.content()).thenReturn("hello hll");
+        when(requestSpec.stream()).thenReturn(streamResponseSpec);
+        when(streamResponseSpec.content()).thenReturn(Flux.just("hello ", "hll"));
 
         MvcResult result = mockMvc.perform(post("/ai/chat")
                         .param("prompt", "who are you?")
@@ -70,11 +71,12 @@ class ChatControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string("hello hll"));
 
-        verify(requestSpec, never()).stream();
+        verify(requestSpec).stream();
+        verify(requestSpec, never()).call();
     }
 
     @Test
-    void chatReturnsAnswerWithUploadedMediaWithoutStreaming() throws Exception {
+    void chatStreamsAnswerWithUploadedMedia() throws Exception {
         MockMultipartFile image = new MockMultipartFile(
                 "files",
                 "demo.png",
@@ -92,8 +94,8 @@ class ChatControllerTest {
         when(promptUserSpec.media(any(MimeType.class), any(org.springframework.core.io.Resource.class)))
                 .thenReturn(promptUserSpec);
         when(requestSpec.advisors(anyConsumer())).thenReturn(requestSpec);
-        when(requestSpec.call()).thenReturn(callResponseSpec);
-        when(callResponseSpec.content()).thenReturn("image answer");
+        when(requestSpec.stream()).thenReturn(streamResponseSpec);
+        when(streamResponseSpec.content()).thenReturn(Flux.just("image ", "answer"));
 
         MvcResult result = mockMvc.perform(multipart("/ai/chat")
                         .file(image)
@@ -108,7 +110,8 @@ class ChatControllerTest {
 
         verify(promptUserSpec).text("describe this image");
         verify(promptUserSpec).media(any(MimeType.class), any(org.springframework.core.io.Resource.class));
-        verify(requestSpec, never()).stream();
+        verify(requestSpec).stream();
+        verify(requestSpec, never()).call();
     }
 
     @Test
