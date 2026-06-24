@@ -11,6 +11,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
@@ -125,6 +126,15 @@ public class GlobalExceptionHandler {
         log.warn("静态资源不存在 — path={}", request.getRequestURI());
         ErrorResponse body = new ErrorResponse(404, "资源不存在", request.getRequestURI());
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
+    }
+
+    // ── 客户端连接断开（流式响应时客户端关闭页面等）──
+
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    public void handleAsyncRequestNotUsable(AsyncRequestNotUsableException ex,
+                                             HttpServletRequest request) {
+        log.debug("客户端已断开连接，跳过错误响应 — path={}", request.getRequestURI());
+        // 不尝试写响应体，因为连接已不可用
     }
 
     // ── 兜底 500 ──

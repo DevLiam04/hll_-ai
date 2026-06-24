@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Flux;
 
+import java.time.Duration;
+
 @RestController
 @RequestMapping("/ai")
 public class GameController {
@@ -31,7 +33,7 @@ public class GameController {
         this.visitorSessionResolver = visitorSessionResolver;
     }
 
-    @RequestMapping(value="/game",produces = "text/html;charset=utf-8")
+    @RequestMapping(value="/game",produces = "text/plain;charset=utf-8")
     public Flux<String> stream (String prompt,
                                 String chatId,
                                 HttpServletRequest request,
@@ -42,6 +44,7 @@ public class GameController {
                 .advisors(a->a.param(ChatMemory.CONVERSATION_ID, RedisChatMemoryReposity.scopedConversationId("game", visitorId, chatId)))
                 .stream()
                 .content()
+                .delayElements(Duration.ofMillis(40))
                 .onErrorMap(error -> {
                     log.error("游戏 AI 问答失败。visitorId={}, chatId={}", visitorId, chatId, error);
                     return new BusinessException(ErrorCode.AI_SERVICE_ERROR, error);

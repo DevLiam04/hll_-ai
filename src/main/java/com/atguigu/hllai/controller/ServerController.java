@@ -38,7 +38,7 @@ public class ServerController {
         this.visitorSessionResolver = visitorSessionResolver;
     }
 
-    @RequestMapping(value = "/service", produces = "text/html;charset=utf-8")
+    @RequestMapping(value = "/service", produces = "text/plain;charset=utf-8")
     public Flux<String> chat(String prompt,
                              String chatId,
                              HttpServletRequest request,

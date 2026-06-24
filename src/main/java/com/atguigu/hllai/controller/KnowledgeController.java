@@ -76,7 +76,7 @@ public class KnowledgeController {
                 .body(resource);
     }
 
-    @RequestMapping(value = "/chat", produces = "text/html;charset=utf-8")
+    @RequestMapping(value = "/chat", produces = "text/plain;charset=utf-8")
     public Flux<String> chat(String chatId,
                              String prompt,
                              HttpServletRequest request,
