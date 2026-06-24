@@ -2,7 +2,6 @@ package com.atguigu.hllai.config;
 
 import com.atguigu.hllai.constants.ServerConstants;
 import com.atguigu.hllai.constants.SystemConstants;
-import com.atguigu.hllai.repository.RedisBackedVectorStore;
 import com.atguigu.hllai.tools.CourseTools;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
@@ -14,15 +13,6 @@ import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiEmbeddingModel;
-import org.springframework.ai.vectorstore.VectorStore;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Primary;
-import org.springframework.data.redis.core.StringRedisTemplate;
-import tools.jackson.databind.ObjectMapper;
-
-@Configuration
-public class CommonConfiguration {
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
@@ -48,14 +38,6 @@ public class CommonConfiguration {
     @Primary
     public EmbeddingModel embeddingModel(OpenAiEmbeddingModel openAiEmbeddingModel) {
         return openAiEmbeddingModel;
-    }
-
-    @Bean
-    @Primary
-    public VectorStore vectorStore(StringRedisTemplate stringRedisTemplate,
-                                   ObjectMapper objectMapper,
-                                   EmbeddingModel embeddingModel) {
-        return new RedisBackedVectorStore(stringRedisTemplate, objectMapper, embeddingModel);
     }
 
     @Bean

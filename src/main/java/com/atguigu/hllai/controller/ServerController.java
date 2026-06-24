@@ -25,8 +25,8 @@ import java.util.List;
 @RestController
 @RequestMapping("/ai")
 public class ServerController {
+
     private static final Logger log = LoggerFactory.getLogger(ServerController.class);
-    private static final String SERVICE_ERROR_MESSAGE = "课程数据暂时查询失败，请稍后再试，或留下联系方式后由老师帮你确认。";
 
     private final ChatClient serverClient;
     private final CourseTools courseTools;
@@ -40,20 +40,19 @@ public class ServerController {
         this.courseTools = courseTools;
         this.visitorSessionResolver = visitorSessionResolver;
     }
-    @RequestMapping(value = "/service",produces = "text/html;charset=utf-8")
+
+    @RequestMapping(value = "/service", produces = "text/html;charset=utf-8")
     public Flux<String> chat(String prompt,
                              String chatId,
                              HttpServletRequest request,
-                             HttpServletResponse response){
+                             HttpServletResponse response) {
         String visitorId = visitorSessionResolver.resolveVisitorId(request, response);
         return Flux.defer(() -> serverClient.prompt()
                         .user(buildPromptWithServiceData(prompt))
-                        .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, RedisChatMemoryReposity.scopedConversationId("service", visitorId, chatId)))
+                        .advisors(a -> a.param(ChatMemory.CONVERSATION_ID,
+                                RedisChatMemoryReposity.scopedConversationId("service", visitorId, chatId)))
                         .stream()
                         .content())
-                .onErrorResume(error -> {
-                    log.warn("Customer service chat failed. visitorId={}, chatId={}", visitorId, chatId, error);
-                    return Flux.just(SERVICE_ERROR_MESSAGE);
                 .onErrorMap(error -> {
                     log.error("客服 AI 问答失败。visitorId={}, chatId={}", visitorId, chatId, error);
                     return new BusinessException(ErrorCode.AI_SERVICE_ERROR, error);
@@ -105,7 +104,7 @@ public class ServerController {
                         .append("，学习时长：").append(course.getDuration() == null ? "-" : course.getDuration()).append("天\n");
             }
         } catch (Exception error) {
-            log.warn("Customer service course lookup failed. prompt={}", prompt, error);
+            log.warn("客服课程查询失败。prompt={}", prompt, error);
             builder.append("课程查询结果：暂时查询失败。\n");
         }
     }
@@ -127,7 +126,7 @@ public class ServerController {
                         .append("\n");
             }
         } catch (Exception error) {
-            log.warn("Customer service school lookup failed. prompt={}", prompt, error);
+            log.warn("客服校区查询失败。prompt={}", prompt, error);
             builder.append("校区查询结果：暂时查询失败。\n");
         }
     }
@@ -141,24 +140,16 @@ public class ServerController {
     }
 
     private String extractCourseType(String prompt) {
-        if (prompt.contains("编程")) {
-            return "编程";
-        }
-        if (prompt.contains("设计")) {
-            return "设计";
-        }
-        if (prompt.contains("自媒体")) {
-            return "自媒体";
-        }
+        if (prompt.contains("编程")) return "编程";
+        if (prompt.contains("设计")) return "设计";
+        if (prompt.contains("自媒体")) return "自媒体";
         return null;
     }
 
     private String extractCity(String prompt) {
         String[] cities = {"北京", "上海", "广州", "深圳", "杭州", "南京", "成都", "武汉", "西安", "郑州", "长沙"};
         for (String city : cities) {
-            if (prompt.contains(city)) {
-                return city;
-            }
+            if (prompt.contains(city)) return city;
         }
         return null;
     }
