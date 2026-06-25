@@ -18,7 +18,17 @@ public interface FileRepository {
     Resource getFile(String chatId);
 
     /**
+     * 根据chatId获取所有文件的Resource列表
+     */
+    List<Resource> getAllFiles(String chatId);
+
+    /**
      * 根据chatId获取文件列表
      */
     List<KnowledgeFileInfo> listFiles(String chatId);
+
+    /**
+     * 删除指定文件
+     */
+    KnowledgeFileInfo deleteFile(String chatId, String fileId);
 }

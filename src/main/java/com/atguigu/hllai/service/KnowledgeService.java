@@ -17,6 +17,7 @@ import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -81,6 +82,22 @@ public class KnowledgeService {
         return fileInfo;
     }
 
+    public KnowledgeFileInfo deletePdf(String chatId, String fileId) {
+        KnowledgeFileInfo fileInfo = fileRepository.deleteFile(chatId, fileId);
+        if (fileInfo != null) {
+            try {
+                vectorStore.delete("fileId == '" + fileId + "'");
+            } catch (RuntimeException ex) {
+                log.warn("删除向量索引失败。chatId={}, fileId={}", chatId, fileId, ex);
+            }
+        }
+        return fileInfo;
+    }
+
+    public KnowledgeFileInfo deletePdf(String visitorId, String chatId, String fileId) {
+        return deletePdf(normalizeScopedChatId(visitorId, chatId), fileId);
+    }
+
     public KnowledgeFileInfo importPdf(String visitorId, String chatId, MultipartFile file) {
         return importPdf(normalizeScopedChatId(visitorId, chatId), file);
     }
@@ -99,6 +116,16 @@ public class KnowledgeService {
 
     public Resource download(String visitorId, String chatId) {
         return download(normalizeScopedChatId(visitorId, chatId));
+    }
+
+    public Resource download(String visitorId, String chatId, String fileId) {
+        String scopedChatId = normalizeScopedChatId(visitorId, chatId);
+        List<KnowledgeFileInfo> files = listFiles(scopedChatId);
+        KnowledgeFileInfo target = files.stream()
+                .filter(f -> f.fileId().equals(fileId))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("文件不存在: " + fileId));
+        return new FileSystemResource(target.filePath());
     }
 
     public Flux<String> chat(String chatId, String prompt) {
@@ -152,8 +179,17 @@ public class KnowledgeService {
             log.warn("向量检索失败，回退到 PDF 原文解析。chatId={}", scopedChatId, ex);
         }
         try {
-            return pdfReader.apply(fileRepository.getFile(scopedChatId)).stream()
-                    .map(document -> new Document(document.getText(), Map.of("chatId", scopedChatId)))
+            return fileRepository.getAllFiles(scopedChatId).stream()
+                    .flatMap(resource -> {
+                        try {
+                            return pdfReader.apply(resource).stream()
+                                    .map(document -> new Document(document.getText(),
+                                            Map.of("chatId", scopedChatId)));
+                        } catch (RuntimeException ex) {
+                            log.warn("回退解析单个 PDF 失败。chatId={}", scopedChatId, ex);
+                            return java.util.stream.Stream.<Document>empty();
+                        }
+                    })
                     .toList();
         } catch (RuntimeException ex) {
             log.warn("PDF 原文解析也失败，返回空文档列表。chatId={}", scopedChatId, ex);

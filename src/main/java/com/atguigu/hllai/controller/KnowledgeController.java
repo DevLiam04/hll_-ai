@@ -10,6 +10,7 @@ import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -62,18 +63,30 @@ public class KnowledgeController {
 
     @GetMapping({"/download/{chatId}", "/file/{chatId}"})
     public ResponseEntity<Resource> download(@PathVariable String chatId,
+                                             @RequestParam(required = false) String fileId,
                                              HttpServletRequest request,
                                              HttpServletResponse response) {
         String visitorId = visitorSessionResolver.resolveVisitorId(request, response);
-        Resource resource = knowledgeService.download(visitorId, chatId);
+        Resource resource = (fileId != null && !fileId.isBlank())
+                ? knowledgeService.download(visitorId, chatId, fileId)
+                : knowledgeService.download(visitorId, chatId);
         String fileName = resource.getFilename() == null ? "knowledge.pdf" : resource.getFilename();
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)
-                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline()
                         .filename(fileName, StandardCharsets.UTF_8)
                         .build()
                         .toString())
                 .body(resource);
+    }
+
+    @DeleteMapping("/file/{chatId}/{fileId}")
+    public KnowledgeFileInfo deleteFile(@PathVariable String chatId,
+                                         @PathVariable String fileId,
+                                         HttpServletRequest request,
+                                         HttpServletResponse response) {
+        String visitorId = visitorSessionResolver.resolveVisitorId(request, response);
+        return knowledgeService.deletePdf(visitorId, chatId, fileId);
     }
 
     @RequestMapping(value = "/chat", produces = "text/plain;charset=utf-8")

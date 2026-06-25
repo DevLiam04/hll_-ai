@@ -90,6 +90,32 @@ public class RedisFileRepository implements FileRepository {
                 .toList();
     }
 
+    @Override
+    public List<Resource> getAllFiles(String chatId) {
+        return listFiles(chatId).stream()
+                .<Resource>map(fileInfo -> new FileSystemResource(fileInfo.filePath()))
+                .filter(Resource::exists)
+                .toList();
+    }
+
+    @Override
+    public KnowledgeFileInfo deleteFile(String chatId, String fileId) {
+        KnowledgeFileInfo fileInfo = findFileInfo(fileId);
+        if (fileInfo == null) {
+            return null;
+        }
+        // 删除磁盘文件
+        try {
+            Files.deleteIfExists(Path.of(fileInfo.filePath()));
+        } catch (IOException ex) {
+            throw new UncheckedIOException("删除文件失败: " + fileInfo.filePath(), ex);
+        }
+        // 删除 Redis 记录
+        stringRedisTemplate.delete(fileKey(fileId));
+        stringRedisTemplate.opsForList().remove(chatFilesKey(chatId), 0, fileId);
+        return fileInfo;
+    }
+
     private KnowledgeFileInfo latestFile(String chatId) {
         String fileId = stringRedisTemplate.opsForList().index(chatFilesKey(chatId), -1);
         if (fileId == null) {
