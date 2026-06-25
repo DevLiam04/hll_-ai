@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import reactor.core.publisher.Flux;
 
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 
@@ -34,8 +35,8 @@ public class ChatController {
         this.visitorSessionResolver = visitorSessionResolver;
     }
 
-    @RequestMapping(value = "/chat",produces = "text/html;charset=utf-8")
-    private Flux<String> stream(@RequestParam(required = false, defaultValue = "") String prompt,
+    @RequestMapping(value = "/chat", produces = "text/plain;charset=utf-8")
+    public Flux<String> stream(@RequestParam(required = false, defaultValue = "") String prompt,
                                 @RequestParam String chatId,
                                 HttpServletRequest request,
                                 HttpServletResponse response,
@@ -48,7 +49,8 @@ public class ChatController {
                     .user(prompt)
                     .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversationId))
                     .stream()
-                    .content();
+                    .content()
+                    .delayElements(Duration.ofMillis(30));
         }
         String userPrompt = prompt.isBlank() ? DEFAULT_MEDIA_PROMPT : prompt;
         return chatClient.prompt()
@@ -65,7 +67,8 @@ public class ChatController {
                 })
                 .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversationId))
                 .stream()
-                .content();
+                .content()
+                .delayElements(Duration.ofMillis(30));
     }
     @GetMapping("/history/{type}")
     private List<String> history(@PathVariable String type,

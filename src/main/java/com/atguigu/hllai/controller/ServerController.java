@@ -23,8 +23,8 @@ import java.util.List;
 @RestController
 @RequestMapping("/ai")
 public class ServerController {
+
     private static final Logger log = LoggerFactory.getLogger(ServerController.class);
-    private static final String SERVICE_ERROR_MESSAGE = "课程数据暂时查询失败，请稍后再试，或留下联系方式后由老师帮你确认。";
 
     private final ChatClient serverClient;
     private final CourseTools courseTools;
@@ -38,127 +38,104 @@ public class ServerController {
         this.courseTools = courseTools;
         this.visitorSessionResolver = visitorSessionResolver;
     }
-    @RequestMapping(value = "/service",produces = "text/html;charset=utf-8")
+
+    @RequestMapping(value = "/service", produces = "text/plain;charset=utf-8")
     public Flux<String> chat(String prompt,
                              String chatId,
                              HttpServletRequest request,
-                             HttpServletResponse response){
+                             HttpServletResponse response) {
         String visitorId = visitorSessionResolver.resolveVisitorId(request, response);
+        String userPrompt = enrichPrompt(prompt != null ? prompt : "");
         return Flux.defer(() -> serverClient.prompt()
-                        .user(buildPromptWithServiceData(prompt))
-                        .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, RedisChatMemoryReposity.scopedConversationId("service", visitorId, chatId)))
+                        .user(userPrompt)
+                        .advisors(a -> a.param(ChatMemory.CONVERSATION_ID,
+                                RedisChatMemoryReposity.scopedConversationId("service", visitorId, chatId)))
                         .stream()
                         .content())
                 .onErrorResume(error -> {
-                    log.warn("Customer service chat failed. visitorId={}, chatId={}", visitorId, chatId, error);
-                    return Flux.just(SERVICE_ERROR_MESSAGE);
+                    log.error("AI service failed. visitorId={}, chatId={}", visitorId, chatId, error);
+                    return Flux.just("\u8bfe\u7a0b\u670d\u52a1\u6682\u65f6\u4e0d\u53ef\u7528\uff0c\u8bf7\u7a0d\u540e\u91cd\u8bd5\u3002");
                 });
     }
 
-    private String buildPromptWithServiceData(String prompt) {
-        StringBuilder builder = new StringBuilder();
-        builder.append("用户问题：").append(prompt == null ? "" : prompt).append("\n\n");
-        String serviceData = collectServiceData(prompt);
-        if (!serviceData.isBlank()) {
-            builder.append("【本轮已查询到的业务数据】\n")
-                    .append(serviceData)
-                    .append("\n请优先依据以上业务数据回答，不要再声称系统故障或无法查询。\n");
+    private String enrichPrompt(String prompt) {
+        StringBuilder enriched = new StringBuilder(prompt);
+        if (isCourseQuestion(prompt)) {
+            appendCourses(enriched, safeQueryCourses());
         }
-        return builder.toString();
+        if (isSchoolQuestion(prompt)) {
+            appendSchools(enriched, safeQuerySchools());
+        }
+        return enriched.toString();
     }
 
-    private String collectServiceData(String prompt) {
-        if (prompt == null || prompt.isBlank()) {
-            return "";
-        }
-        StringBuilder builder = new StringBuilder();
-        if (looksLikeCourseQuestion(prompt)) {
-            appendCourses(builder, prompt);
-        }
-        if (looksLikeSchoolQuestion(prompt)) {
-            appendSchools(builder, prompt);
-        }
-        return builder.toString();
+    private boolean isCourseQuestion(String prompt) {
+        return containsAny(prompt, "\u8bfe\u7a0b", "\u7f16\u7a0b", "\u5b66", "\u73ed");
     }
 
-    private void appendCourses(StringBuilder builder, String prompt) {
+    private boolean isSchoolQuestion(String prompt) {
+        return containsAny(prompt, "\u6821\u533a", "\u57ce\u5e02", "\u9644\u8fd1", "\u4e0a\u6d77", "\u5317\u4eac", "\u5e7f\u5dde", "\u6df1\u5733");
+    }
+
+    private boolean containsAny(String prompt, String... needles) {
+        String text = prompt == null ? "" : prompt;
+        for (String needle : needles) {
+            if (text.contains(needle)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private List<Course> safeQueryCourses() {
         try {
-            CourseQuery query = new CourseQuery();
-            query.setType(extractCourseType(prompt));
-            List<Course> courses = courseTools.queryCourse(query);
-            if (courses == null || courses.isEmpty()) {
-                builder.append("课程查询结果：暂无匹配课程。\n");
-                return;
-            }
-            builder.append("课程查询结果：\n");
-            for (Course course : courses) {
-                builder.append("- ")
-                        .append(valueOrDash(course.getCourseName()))
-                        .append("，类型：").append(valueOrDash(course.getCourseType()))
-                        .append("，学历要求：").append(course.getEdu() == null ? "-" : course.getEdu())
-                        .append("，价格：").append(course.getPrice() == null ? "-" : course.getPrice())
-                        .append("，学习时长：").append(course.getDuration() == null ? "-" : course.getDuration()).append("天\n");
-            }
-        } catch (Exception error) {
-            log.warn("Customer service course lookup failed. prompt={}", prompt, error);
-            builder.append("课程查询结果：暂时查询失败。\n");
+            List<Course> courses = courseTools.queryCourse(new CourseQuery());
+            return courses == null ? List.of() : courses;
+        } catch (RuntimeException ex) {
+            log.warn("Course lookup failed while enriching prompt", ex);
+            return List.of();
         }
     }
 
-    private void appendSchools(StringBuilder builder, String prompt) {
+    private List<School> safeQuerySchools() {
         try {
-            SchoolQuery query = new SchoolQuery();
-            query.setCity(extractCity(prompt));
-            List<School> schools = courseTools.querySchool(query);
-            if (schools == null || schools.isEmpty()) {
-                builder.append("校区查询结果：暂无匹配校区。\n");
-                return;
+            List<School> schools = courseTools.querySchool(new SchoolQuery());
+            return schools == null ? List.of() : schools;
+        } catch (RuntimeException ex) {
+            log.warn("School lookup failed while enriching prompt", ex);
+            return List.of();
+        }
+    }
+
+    private void appendCourses(StringBuilder prompt, List<Course> courses) {
+        if (courses.isEmpty()) {
+            return;
+        }
+        prompt.append("\n\nCourse query results:");
+        for (Course course : courses) {
+            prompt.append("\n- ").append(course.getCourseName());
+            if (course.getCourseType() != null) {
+                prompt.append(", type=").append(course.getCourseType());
             }
-            builder.append("校区查询结果：\n");
-            for (School school : schools) {
-                builder.append("- ")
-                        .append(valueOrDash(school.getSchoolName()))
-                        .append("，城市：").append(valueOrDash(school.getCity()))
-                        .append("\n");
+            if (course.getEdu() != null) {
+                prompt.append(", edu=").append(course.getEdu());
             }
-        } catch (Exception error) {
-            log.warn("Customer service school lookup failed. prompt={}", prompt, error);
-            builder.append("校区查询结果：暂时查询失败。\n");
-        }
-    }
-
-    private boolean looksLikeCourseQuestion(String prompt) {
-        return prompt.contains("课程") || prompt.contains("编程") || prompt.contains("设计") || prompt.contains("自媒体");
-    }
-
-    private boolean looksLikeSchoolQuestion(String prompt) {
-        return prompt.contains("校区") || prompt.contains("学校") || prompt.contains("我在") || extractCity(prompt) != null;
-    }
-
-    private String extractCourseType(String prompt) {
-        if (prompt.contains("编程")) {
-            return "编程";
-        }
-        if (prompt.contains("设计")) {
-            return "设计";
-        }
-        if (prompt.contains("自媒体")) {
-            return "自媒体";
-        }
-        return null;
-    }
-
-    private String extractCity(String prompt) {
-        String[] cities = {"北京", "上海", "广州", "深圳", "杭州", "南京", "成都", "武汉", "西安", "郑州", "长沙"};
-        for (String city : cities) {
-            if (prompt.contains(city)) {
-                return city;
+            if (course.getPrice() != null) {
+                prompt.append(", price=").append(course.getPrice());
             }
         }
-        return null;
     }
 
-    private String valueOrDash(String value) {
-        return value == null || value.isBlank() ? "-" : value;
+    private void appendSchools(StringBuilder prompt, List<School> schools) {
+        if (schools.isEmpty()) {
+            return;
+        }
+        prompt.append("\n\nSchool query results:");
+        for (School school : schools) {
+            prompt.append("\n- ").append(school.getSchoolName());
+            if (school.getCity() != null) {
+                prompt.append(", city=").append(school.getCity());
+            }
+        }
     }
 }

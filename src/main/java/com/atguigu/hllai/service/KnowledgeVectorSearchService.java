@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -17,7 +18,7 @@ public class KnowledgeVectorSearchService {
 
     private final VectorStore vectorStore;
 
-    public KnowledgeVectorSearchService(VectorStore vectorStore) {
+    public KnowledgeVectorSearchService(@Lazy VectorStore vectorStore) {
         this.vectorStore = vectorStore;
     }
 
