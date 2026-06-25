@@ -40,6 +40,12 @@ public class KnowledgeController {
                                     @RequestParam MultipartFile file,
                                     HttpServletRequest request,
                                     HttpServletResponse response) {
+        // 文件大小验证：限制10MB
+        long maxSize = 10 * 1024 * 1024; // 10MB
+        if (file.getSize() > maxSize) {
+            throw new IllegalArgumentException("文档过大，请上传10MB以内的PDF文件");
+        }
+
         String visitorId = visitorSessionResolver.resolveVisitorId(request, response);
         return knowledgeService.importPdf(visitorId, chatId, file);
     }
@@ -49,6 +55,12 @@ public class KnowledgeController {
                                           @RequestParam MultipartFile file,
                                           HttpServletRequest request,
                                           HttpServletResponse response) {
+        // 文件大小验证：限制10MB
+        long maxSize = 10 * 1024 * 1024; // 10MB
+        if (file.getSize() > maxSize) {
+            throw new IllegalArgumentException("文档过大，请上传10MB以内的PDF文件");
+        }
+
         String visitorId = visitorSessionResolver.resolveVisitorId(request, response);
         return knowledgeService.importPdf(visitorId, chatId, file);
     }

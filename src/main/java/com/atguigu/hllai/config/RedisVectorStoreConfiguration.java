@@ -1,5 +1,6 @@
 package com.atguigu.hllai.config;
 
+import com.knuddels.jtokkit.api.EncodingType;
 import io.micrometer.observation.ObservationRegistry;
 import org.springframework.ai.embedding.BatchingStrategy;
 import org.springframework.ai.embedding.EmbeddingModel;
@@ -9,12 +10,13 @@ import org.springframework.ai.vectorstore.observation.VectorStoreObservationConv
 import org.springframework.ai.vectorstore.redis.RedisVectorStore;
 import org.springframework.ai.vectorstore.redis.autoconfigure.RedisVectorStoreProperties;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.jedis.JedisConnectionFactory;
-import org.springframework.beans.factory.annotation.Value;
 import redis.clients.jedis.DefaultJedisClientConfig;
 import redis.clients.jedis.HostAndPort;
 import redis.clients.jedis.JedisPooled;
@@ -27,6 +29,7 @@ public class RedisVectorStoreConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(VectorStore.class)
+    @Lazy
     public VectorStore vectorStore(EmbeddingModel embeddingModel,
                                    RedisVectorStoreProperties properties,
                                    JedisConnectionFactory jedisConnectionFactory,
@@ -34,6 +37,13 @@ public class RedisVectorStoreConfiguration {
                                    ObjectProvider<VectorStoreObservationConvention> observationConvention,
                                    ObjectProvider<BatchingStrategy> batchingStrategy,
                                    @Value("${spring.ai.openai.embedding.options.dimensions:1024}") int embeddingDimensions) {
+        // Keep Redis vector-store batches below the embedding model token limit.
+        TokenCountBatchingStrategy customBatchingStrategy = new TokenCountBatchingStrategy(
+                EncodingType.CL100K_BASE,
+                8000,
+                0.1
+        );
+
         return RedisVectorStore.builder(
                         jedisPooled(jedisConnectionFactory),
                         new FixedDimensionEmbeddingModel(embeddingModel, embeddingDimensions)
@@ -44,7 +54,7 @@ public class RedisVectorStoreConfiguration {
                 .metadataFields(knowledgeMetadataFields())
                 .observationRegistry(observationRegistry.getIfUnique(() -> ObservationRegistry.NOOP))
                 .customObservationConvention(observationConvention.getIfAvailable())
-                .batchingStrategy(batchingStrategy.getIfAvailable(TokenCountBatchingStrategy::new))
+                .batchingStrategy(customBatchingStrategy)
                 .hnswM(properties.getHnsw().getM())
                 .hnswEfConstruction(properties.getHnsw().getEfConstruction())
                 .hnswEfRuntime(properties.getHnsw().getEfRuntime())

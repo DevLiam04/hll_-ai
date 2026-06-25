@@ -35,8 +35,8 @@ public class ChatController {
         this.visitorSessionResolver = visitorSessionResolver;
     }
 
-    @RequestMapping(value = "/chat",produces = "text/plain;charset=utf-8")
-    private Flux<String> stream(@RequestParam(required = false, defaultValue = "") String prompt,
+    @RequestMapping(value = "/chat", produces = "text/plain;charset=utf-8")
+    public Flux<String> stream(@RequestParam(required = false, defaultValue = "") String prompt,
                                 @RequestParam String chatId,
                                 HttpServletRequest request,
                                 HttpServletResponse response,
