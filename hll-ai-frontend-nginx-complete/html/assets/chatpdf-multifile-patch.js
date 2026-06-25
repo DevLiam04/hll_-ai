@@ -212,8 +212,32 @@
                     e.stopPropagation();
                     if (!confirm('确定要删除 "' + file.fileName + '" 吗？')) return;
                     var cid = state.chatId;
+                    var deletingActive = (state.activeFileId === file.fileId);
+                    var wasLast = (state.files.length === 1);
+
                     fetch('/ai/pdf/file/' + cid + '/' + file.fileId, { method: 'DELETE' }).catch(function(){});
                     state.removeFile(file.fileId);
+
+                    // 处理画面更新
+                    setTimeout(function() {
+                        if (wasLast) {
+                            // 最后一个文件被删除 → 回到上传欢迎页
+                            var newChatBtn = document.querySelector('.new-chat-btn');
+                            if (newChatBtn) newChatBtn.click();
+                        } else if (deletingActive && state.activeFileId) {
+                            // 删了当前活跃文件 → 手动切换 iframe 到新活跃文件
+                            var targetSrc = '/ai/pdf/file/' + cid + '?fileId=' + state.activeFileId;
+                            document.querySelectorAll('.pdf-container iframe').forEach(function(iframe) {
+                                iframe.src = targetSrc;
+                            });
+                            // 再试一次确保生效（Vue 可能异步重建 iframe）
+                            setTimeout(function() {
+                                document.querySelectorAll('.pdf-container iframe').forEach(function(iframe) {
+                                    iframe.src = targetSrc;
+                                });
+                            }, 150);
+                        }
+                    }, 80);
                 });
 
                 bar.appendChild(tab);
@@ -228,6 +252,16 @@
                 getInput().click();
             });
             bar.appendChild(addBtn);
+
+            // 同步 iframe 预览到当前活跃文件
+            if (state.activeFileId && state.chatId) {
+                var cid = state.chatId;
+                var fid = state.activeFileId;
+                var targetSrc = '/ai/pdf/file/' + cid + '?fileId=' + fid;
+                document.querySelectorAll('.pdf-container iframe').forEach(function(iframe) {
+                    iframe.src = targetSrc;
+                });
+            }
         });
     }
 
